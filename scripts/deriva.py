@@ -40,7 +40,7 @@ g['seg'] = nov.cumsum(); g = g.reset_index(drop=True)
 
 
 def feats_ponto(th, lat, lon, drog):
-    uH, vH = H(th, lat, lon); uw, vw = V(th, lat, lon)
+    uH, vH = H(th, lat, lon); uw, vw = V(th, lat, lon); uw = np.nan_to_num(uw); vw = np.nan_to_num(vw)  # fora do domínio do vento: vento nulo, como a corrente
     vo, dv, st = H.derivadas(th, lat, lon)
     doy = (pd.Timestamp('2005-01-01') + pd.to_timedelta(th, 'h')).dayofyear.values
     return np.c_[uH, vH, np.hypot(uH, vH), uw, vw, np.hypot(uw, vw), vo * 1e5, dv * 1e5, st * 1e5,
@@ -157,7 +157,7 @@ def integrar(i0s, modo, modelo=None, alfa=None):
         uH, vH = H(t, la, lo); uH = np.nan_to_num(uH); vH = np.nan_to_num(vH)
         if modo == 'hycom':
             return uH, vH
-        uw, vw = V(t, la, lo)
+        uw, vw = V(t, la, lo); uw = np.nan_to_num(uw); vw = np.nan_to_num(vw)
         if modo == 'vento':
             a = np.where(drog == 1, alfa[1], alfa[0])
             return uH + a * uw, vH + a * vw

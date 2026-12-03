@@ -9,13 +9,14 @@ Uso: CV=drifter|year python3 baselines_residuo.py  -> resultados/baselines_resid
 import os, sys, time, glob, numpy as np, pandas as pd, lightgbm as lgb
 from sklearn.model_selection import GroupKFold
 from sklearn.linear_model import Ridge
-from forcantes import carrega_vento, carrega_glorys, Campo, horas, D
+from forcantes import carrega_vento, carrega_era5, carrega_glorys, Campo, horas, D
 
 rng = np.random.default_rng(0)
 R = 6371e3; HMAX = 72
 CV = os.environ.get('CV', 'drifter')
 OUT = D + 'resultados/'; os.makedirs(OUT, exist_ok=True)
-SUF = '_cvano' if CV == 'year' else ''
+VENTO = os.environ.get('VENTO', 'ncep')
+SUF = ('_era5' if VENTO == 'era5' else '') + ('_cvano' if CV == 'year' else '')
 RODAR_ML = os.environ.get('ML', '1') == '1'
 
 g = pd.read_csv(D + 'gdp.csv', skiprows=[1], parse_dates=['time', 'drogue_lost_date'])
@@ -60,7 +61,7 @@ def carrega_glorys32():
 
 
 _h = carrega_glorys32(); H = Campo32(_h, 'water_u', 'water_v'); del _h; gc.collect()
-_w = carrega_vento(); V = Campo32(_w, 'uw', 'vw'); del _w; gc.collect()
+_w = carrega_era5() if VENTO == 'era5' else carrega_vento(); V = Campo32(_w, 'uw', 'vw'); del _w; gc.collect()
 g['uH'], g['vH'] = H(g.th.values, g.latitude.values, g.longitude.values)
 g = g[np.isfinite(g.uH) & ~((g.uH == 0) & (g.vH == 0))].copy()
 g['uw'], g['vw'] = V(g.th.values, g.latitude.values, g.longitude.values)
@@ -88,7 +89,7 @@ def estatisticas():
     for lag in (3, 6, 12, 24, 48, 72):
         a = g.groupby('seg')[['rU', 'rV']].shift(-lag); ok = a.rU.notna()
         est[f'autocorr_res_{lag}h'] = 0.5 * (np.corrcoef(g.rU[ok], a.rU[ok])[0, 1] + np.corrcoef(g.rV[ok], a.rV[ok])[0, 1])
-    pd.Series(est).to_csv(OUT + 'estatistica_residuo_observado.csv'); print(pd.Series(est).round(3))
+    pd.Series(est).to_csv(OUT + f'estatistica_residuo_observado{SUF}.csv'); print(pd.Series(est).round(3))
 if not SKIP:
     estatisticas()
 
@@ -108,11 +109,11 @@ print('inícios com perda de âncora nas 72 h:', int(perde))
 # segmentos e derivadores com inícios
 print('segmentos com inícios:', g.loc[starts, 'seg'].nunique(), 'derivadores:', g.loc[starts, 'ID'].nunique())
 pd.Series(dict(n_starts=len(starts), perda_ancora_72h=int(perde), segmentos=g.loc[starts, 'seg'].nunique(),
-               derivadores=g.loc[starts, 'ID'].nunique())).to_csv(OUT + 'contagens_inicios.csv')
+               derivadores=g.loc[starts, 'ID'].nunique())).to_csv(OUT + f'contagens_inicios{SUF}.csv')
 
 
 def feats_ponto(th, lat, lon, drog):
-    uH, vH = H(th, lat, lon); uw, vw = V(th, lat, lon)
+    uH, vH = H(th, lat, lon); uw, vw = V(th, lat, lon); uw = np.nan_to_num(uw); vw = np.nan_to_num(vw)  # fora do domínio do vento: vento nulo, como a corrente
     vo, dv, st = H.derivadas(th, lat, lon)
     doy = (pd.Timestamp('2005-01-01') + pd.to_timedelta(th, 'h')).dayofyear.values
     return np.c_[uH, vH, np.hypot(uH, vH), uw, vw, np.hypot(uw, vw), vo * 1e5, dv * 1e5, st * 1e5,
@@ -166,7 +167,7 @@ def integrar(i0s, modo, modelo=None, alfa=None, T=None):
 
     def vel(t, la, lo, tau):
         uH, vH = H(t, la, lo); uH = np.nan_to_num(uH); vH = np.nan_to_num(vH)
-        uw, vw = V(t, la, lo); a = np.where(drog == 1, alfa[1], alfa[0])
+        uw, vw = V(t, la, lo); uw = np.nan_to_num(uw); vw = np.nan_to_num(vw); a = np.where(drog == 1, alfa[1], alfa[0])
         if modo == 'r0':
             return uH + a * uw + r0w[:, 0], vH + a * vw + r0w[:, 1]
         if modo == 'r0decay':
@@ -205,7 +206,7 @@ def skill_lw(prev, obs, n=1.0, ate=HMAX):
 
 
 # ---------- (e2) |r̂| previsto ao longo de τ, a partir das trajetórias salvas da rodada principal
-TAG = '_glorys_ncep_v2' + SUF
+TAG = ('_glorys_era5' if VENTO == 'era5' else '_glorys_ncep') + ('_cvano' if CV == 'year' else '') + ('_v3' if VENTO == 'era5' else '_v2')
 arr = [np.load(f) for f in sorted(glob.glob(D + f'resultados/res_traj{TAG}_fold*.npy'), key=lambda s: int(s.split('fold')[1][:-4]))]
 if arr and not SKIP:
     Tj = np.concatenate(arr, 1)   # (7+1, n, 73, 2) na ordem de deriva.py: Persistence, GLORYS, +windage, LGBM, MLP, Trans, LGBM+hist, obs
@@ -319,7 +320,7 @@ for f, (tr_s, te_s) in enumerate(gkf.split(starts, groups=grupos)):
     if imps:
         pd.DataFrame(imps).to_csv(OUT + f'importancia_permutacao_lgbm_hist{SUF}.csv', index=False)
     if comp:
-        pd.DataFrame(comp).to_csv(OUT + 'composicao_dobras_ano.csv', index=False)
+        pd.DataFrame(comp).to_csv(OUT + f'composicao_dobras_ano{SUF}.csv', index=False)
     pickle.dump(dict(res=res[n_res:], Ts=Ts[n_Ts:], imps=imps[n_imps:], comp=comp[n_comp:]), open(PK, 'wb'))
     print(f'fold {f}: {len(i0s)} inícios, T={Tbest} h, {time.time() - t0:.0f}s', flush=True)
 r = pd.DataFrame(res)

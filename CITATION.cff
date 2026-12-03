@@ -1,13 +1,29 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "drifters-campos-basin: hybrid physics–machine-learning drifter trajectory forecasts in the Campos Basin"
-version: 0.1.0
-date-released: 2026-10-18
+title: "drifters-campos-basin: low-cost drift forecasts for search and rescue and oil spills in the Campos Basin"
+version: 2.0.0
+date-released: 2026-12-03
 license: MIT
 repository-code: https://github.com/franciscolledosantos/drifters-campos-basin
+doi: 10.5281/zenodo.23470307
 authors:
   - family-names: Lledo dos Santos
     given-names: Francisco
     orcid: https://orcid.org/0000-0002-7718-8203
     affiliation: Universidade do Estado de Mato Grosso (UNEMAT), ProfÁgua
-# co-authors to be added
+  - family-names: Ferreira
+    given-names: Victor Vinicius Araujo
+    orcid: https://orcid.org/0009-0008-5855-052X
+    affiliation: Rede de Modelagem e Observação Oceanográfica (REMO)
+  - family-names: Silva
+    given-names: Vinicius de Azevedo
+    orcid: https://orcid.org/0009-0009-9008-4095
+    affiliation: Universidade Estadual de Campinas (UNICAMP)
+  - family-names: Maciel
+    given-names: Geraldo de Freitas
+    orcid: https://orcid.org/0000-0003-1272-9045
+    affiliation: Universidade Estadual Paulista (UNESP), Faculdade de Engenharia de Ilha Solteira
+  - family-names: Poleto
+    given-names: Cristiano
+    orcid: https://orcid.org/0000-0001-7376-1634
+    affiliation: Universidade Federal do Rio Grande do Sul (UFRGS), Instituto de Pesquisas Hidráulicas (IPH)
